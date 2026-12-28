@@ -55,9 +55,8 @@ jobs:
           echo "TARGET=${WORKSPACE:-$PROJECT} SCHEME=$SCHEME"
           test -n "$SCHEME"
 
-          OUT_DIR="$RUNNER_TEMP/xcode_out"
+          ARCHIVE_PATH="$RUNNER_TEMP/MRFAY.xcarchive"
           DERIVED_DATA="$RUNNER_TEMP/DerivedData"
-          mkdir -p "$OUT_DIR"
 
           xcodebuild \
             "${TARGET_ARGS[@]}" \
@@ -65,22 +64,20 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath "$DERIVED_DATA" \
-            SYMROOT="$OUT_DIR" \
-            OBJROOT="$OUT_DIR/obj" \
-            SKIP_INSTALL=NO \
+            -archivePath "$ARCHIVE_PATH" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build
+            archive || true
 
-          echo "Searching for .app in OUT_DIR and DERIVED_DATA..."
-          find "$OUT_DIR" "$DERIVED_DATA" -name "*.app" -type d ! -path "*/Pods/*" || true
-          APP_PATH=$(find "$OUT_DIR" "$DERIVED_DATA" -name "*.app" -type d ! -path "*/Pods/*" | head -n 1)
-
+          APP_PATH=$(find "$ARCHIVE_PATH/Products/Applications" "$DERIVED_DATA/Build/Products" -name "*.app" -type d ! -path "*/Pods/*" 2>/dev/null | head -n 1 || true)
           echo "APP_PATH=$APP_PATH"
+
           if [ -z "$APP_PATH" ]; then
-            echo "Listing OUT_DIR:"
-            ls -laR "$OUT_DIR" | head -n 120 || true
+            echo "Archive contents:"
+            find "$ARCHIVE_PATH" -maxdepth 4 2>/dev/null || true
+            echo "DerivedData Products:"
+            find "$DERIVED_DATA/Build/Products" -maxdepth 3 2>/dev/null || true
             exit 1
           fi
 
