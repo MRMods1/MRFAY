@@ -61,9 +61,13 @@ jobs:
             archive
 
           mkdir -p "$RUNNER_TEMP/ipa_out/Payload"
-          APP_PATH=$(find "$RUNNER_TEMP/MRFAY.xcarchive/Products/Applications" -name "*.app" | head -n 1)
+          APP_PATH=$(find "$RUNNER_TEMP/MRFAY.xcarchive" -name "*.app" -type d | head -n 1)
           echo "APP_PATH=$APP_PATH"
-          test -n "$APP_PATH"
+          if [ -z "$APP_PATH" ]; then
+            echo "Contents of archive:"
+            ls -laR "$RUNNER_TEMP/MRFAY.xcarchive"
+            exit 1
+          fi
           cp -R "$APP_PATH" "$RUNNER_TEMP/ipa_out/Payload/"
           cd "$RUNNER_TEMP/ipa_out"
           zip -r "$GITHUB_WORKSPACE/MRFAY-unsigned.ipa" Payload
@@ -73,3 +77,4 @@ jobs:
         with:
           name: MRFAY-unsigned-ipa
           path: MRFAY-unsigned.ipa
+    
