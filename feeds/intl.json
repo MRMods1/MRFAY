@@ -1,0 +1,12 @@
+{
+  "tracks": [
+    {
+      "id": "en-101",
+      "title": "Example English Track",
+      "artist": "Artist Name",
+      "region": "en",
+      "audioUrl": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3",
+      "allowDownload": true
+    }
+  ]
+}
