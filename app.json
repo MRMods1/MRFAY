@@ -4,11 +4,23 @@
     "slug": "mrfay",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#08080B"
+    },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.mrfay.music"
+      "bundleIdentifier": "com.mrfay.music",
+      "icon": "./assets/icon.png",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "audio"
+        ]
+      }
     },
     "android": {
       "package": "com.mrfay.music"
