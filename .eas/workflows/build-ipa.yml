@@ -1,13 +1,16 @@
-name: Build MRFAY iOS IPA
+name: Build iOS IPA
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
+    inputs:
+      profile:
+        description: "EAS build profile (preview, development, production)"
+        required: false
+        default: "preview"
 
 jobs:
   build-ios:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -16,78 +19,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: "npm"
+
+      - name: Setup Expo / EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci
 
-      - name: Prebuild iOS project
-        run: npx expo prebuild --platform ios --no-install
-
-      - name: Install CocoaPods & Build unsigned IPA
-        run: |
-          set -e
-          cd ios
-          if [ -f "Podfile" ]; then
-            pod install --repo-update || pod install
-          fi
-
-          WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" | head -n 1)
-          PROJECT=$(find . -maxdepth 1 -name "*.xcodeproj" | head -n 1)
-
-          if [ -n "$WORKSPACE" ]; then
-            TARGET_ARGS=(-workspace "$WORKSPACE")
-          elif [ -n "$PROJECT" ]; then
-            TARGET_ARGS=(-project "$PROJECT")
-          else
-            echo "No xcworkspace or xcodeproj found in ios/"
-            exit 1
-          fi
-
-          xcodebuild -list -json "${TARGET_ARGS[@]}" > /tmp/xcode_list.json
-          cat /tmp/xcode_list.json
-
-          if [ -n "$WORKSPACE" ]; then
-            SCHEME=$(node -e "const fs=require('fs'); const d=JSON.parse(fs.readFileSync('/tmp/xcode_list.json','utf8')); const s=(d.workspace&&d.workspace.schemes)||[]; console.log(s.find(x=>!x.toLowerCase().includes('pods'))||s[0]||'');")
-          else
-            SCHEME=$(node -e "const fs=require('fs'); const d=JSON.parse(fs.readFileSync('/tmp/xcode_list.json','utf8')); const s=(d.project&&d.project.schemes)||[]; console.log(s[0]||'');")
-          fi
-
-          echo "TARGET=${WORKSPACE:-$PROJECT} SCHEME=$SCHEME"
-          test -n "$SCHEME"
-
-          ARCHIVE_PATH="$RUNNER_TEMP/MRFAY.xcarchive"
-          DERIVED_DATA="$RUNNER_TEMP/DerivedData"
-
-          xcodebuild \
-            "${TARGET_ARGS[@]}" \
-            -scheme "$SCHEME" \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath "$DERIVED_DATA" \
-            -archivePath "$ARCHIVE_PATH" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            archive || true
-
-          APP_PATH=$(find "$ARCHIVE_PATH/Products/Applications" "$DERIVED_DATA/Build/Products" -name "*.app" -type d ! -path "*/Pods/*" 2>/dev/null | head -n 1 || true)
-          echo "APP_PATH=$APP_PATH"
-
-          if [ -z "$APP_PATH" ]; then
-            echo "Archive contents:"
-            find "$ARCHIVE_PATH" -maxdepth 4 2>/dev/null || true
-            echo "DerivedData Products:"
-            find "$DERIVED_DATA/Build/Products" -maxdepth 3 2>/dev/null || true
-            exit 1
-          fi
-
-          mkdir -p "$RUNNER_TEMP/ipa_out/Payload"
-          cp -R "$APP_PATH" "$RUNNER_TEMP/ipa_out/Payload/"
-          cd "$RUNNER_TEMP/ipa_out"
-          zip -r "$GITHUB_WORKSPACE/MRFAY-unsigned.ipa" Payload
-
-      - name: Upload IPA artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: MRFAY-unsigned-ipa
-          path: MRFAY-unsigned.ipa
+      - name: Build iOS IPA with EAS
+        run: npx eas-cli build --platform ios --profile "${{ inputs.profile || 'preview' }}" --non-interactive --no-wait
