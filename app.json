@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "MRFAY",
+    "slug": "mrfay",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.mrfay.music"
+    },
+    "android": {
+      "package": "com.mrfay.music"
+    }
+  }
+}
