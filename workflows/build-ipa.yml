@@ -1,0 +1,75 @@
+name: Build MRFAY iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Prebuild iOS project
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install CocoaPods & Build unsigned IPA
+        run: |
+          set -e
+          cd ios
+          ls -la
+          if [ -f "Podfile" ]; then
+            pod install --repo-update || pod install
+          fi
+
+          WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" | head -n 1)
+          PROJECT=$(find . -maxdepth 1 -name "*.xcodeproj" | head -n 1)
+
+          if [ -n "$WORKSPACE" ]; then
+            SCHEME=$(xcodebuild -list -json -workspace "$WORKSPACE" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); const s = d.workspace?.schemes || []; console.log(s.find(x => !x.includes('Pods')) || s[0] || '');")
+            BUILD_TARGET=(-workspace "$WORKSPACE")
+          elif [ -n "$PROJECT" ]; then
+            SCHEME=$(xcodebuild -list -json -project "$PROJECT" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); const s = d.project?.schemes || []; console.log(s[0] || '');")
+            BUILD_TARGET=(-project "$PROJECT")
+          else
+            echo "No xcworkspace or xcodeproj found in ios/"
+            exit 1
+          fi
+
+          echo "TARGET=${WORKSPACE:-$PROJECT} SCHEME=$SCHEME"
+          test -n "$SCHEME"
+
+          xcodebuild \
+            "${BUILD_TARGET[@]}" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath "$RUNNER_TEMP/MRFAY.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            archive
+
+          mkdir -p "$RUNNER_TEMP/ipa_out/Payload"
+          APP_PATH=$(find "$RUNNER_TEMP/MRFAY.xcarchive/Products/Applications" -name "*.app" | head -n 1)
+          echo "APP_PATH=$APP_PATH"
+          test -n "$APP_PATH"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/ipa_out/Payload/"
+          cd "$RUNNER_TEMP/ipa_out"
+          zip -r "$GITHUB_WORKSPACE/MRFAY-unsigned.ipa" Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MRFAY-unsigned-ipa
+          path: MRFAY-unsigned.ipa
