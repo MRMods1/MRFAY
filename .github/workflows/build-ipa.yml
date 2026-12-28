@@ -34,18 +34,22 @@ jobs:
           WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" | head -n 1)
           PROJECT=$(find . -maxdepth 1 -name "*.xcodeproj" | head -n 1)
 
-          xcodebuild -list -json ${WORKSPACE:+-workspace "$WORKSPACE"} ${PROJECT:+-project "$PROJECT"} > /tmp/xcode_list.json || true
+          if [ -n "$WORKSPACE" ]; then
+            TARGET_ARGS=(-workspace "$WORKSPACE")
+          elif [ -n "$PROJECT" ]; then
+            TARGET_ARGS=(-project "$PROJECT")
+          else
+            echo "No xcworkspace or xcodeproj found in ios/"
+            exit 1
+          fi
+
+          xcodebuild -list -json "${TARGET_ARGS[@]}" > /tmp/xcode_list.json
           cat /tmp/xcode_list.json
 
           if [ -n "$WORKSPACE" ]; then
             SCHEME=$(node -e "const fs=require('fs'); const d=JSON.parse(fs.readFileSync('/tmp/xcode_list.json','utf8')); const s=(d.workspace&&d.workspace.schemes)||[]; console.log(s.find(x=>!x.toLowerCase().includes('pods'))||s[0]||'');")
-            BUILD_TARGET=(-workspace "$WORKSPACE")
-          elif [ -n "$PROJECT" ]; then
-            SCHEME=$(node -e "const fs=require('fs'); const d=JSON.parse(fs.readFileSync('/tmp/xcode_list.json','utf8')); const s=(d.project&&d.project.schemes)||[]; console.log(s[0]||'');")
-            BUILD_TARGET=(-project "$PROJECT")
           else
-            echo "No xcworkspace or xcodeproj found in ios/"
-            exit 1
+            SCHEME=$(node -e "const fs=require('fs'); const d=JSON.parse(fs.readFileSync('/tmp/xcode_list.json','utf8')); const s=(d.project&&d.project.schemes)||[]; console.log(s[0]||'');")
           fi
 
           echo "TARGET=${WORKSPACE:-$PROJECT} SCHEME=$SCHEME"
@@ -53,7 +57,7 @@ jobs:
 
           DERIVED_DATA="$RUNNER_TEMP/DerivedData"
           xcodebuild \
-            "${BUILD_TARGET[@]}" \
+            "${TARGET_ARGS[@]}" \
             -scheme "$SCHEME" \
             -configuration Release \
             -sdk iphoneos \
