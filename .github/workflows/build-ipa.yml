@@ -55,24 +55,32 @@ jobs:
           echo "TARGET=${WORKSPACE:-$PROJECT} SCHEME=$SCHEME"
           test -n "$SCHEME"
 
+          OUT_DIR="$RUNNER_TEMP/xcode_out"
           DERIVED_DATA="$RUNNER_TEMP/DerivedData"
+          mkdir -p "$OUT_DIR"
+
           xcodebuild \
             "${TARGET_ARGS[@]}" \
             -scheme "$SCHEME" \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath "$DERIVED_DATA" \
+            SYMROOT="$OUT_DIR" \
+            OBJROOT="$OUT_DIR/obj" \
             SKIP_INSTALL=NO \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             build
 
-          APP_PATH=$(find "$DERIVED_DATA/Build/Products" -name "*.app" -type d ! -path "*/Pods/*" | head -n 1)
+          echo "Searching for .app in OUT_DIR and DERIVED_DATA..."
+          find "$OUT_DIR" "$DERIVED_DATA" -name "*.app" -type d ! -path "*/Pods/*" || true
+          APP_PATH=$(find "$OUT_DIR" "$DERIVED_DATA" -name "*.app" -type d ! -path "*/Pods/*" | head -n 1)
+
           echo "APP_PATH=$APP_PATH"
           if [ -z "$APP_PATH" ]; then
-            echo "All .app bundles in DerivedData:"
-            find "$DERIVED_DATA" -name "*.app" -type d || true
+            echo "Listing OUT_DIR:"
+            ls -laR "$OUT_DIR" | head -n 120 || true
             exit 1
           fi
 
